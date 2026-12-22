@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>軽貨物 業務の記録簿 Pro（2025年4月法改正・確定申告・カレンダー連携）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              700: '#1d4ed8',
+              800: '#1e3a8a',
+              900: '#0f172a',
+            },
+            pro: {
+              500: '#f59e0b',
+              600: '#d97706',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    input, button, select, textarea { touch-action: manipulation; }
+
+    /* A4縦1ページ高密度公的帳票 印刷専用CSS */
+    @page {
+      size: A4 portrait;
+      margin: 8mm;
+    }
+    @media print {
+      html, body {
+        background: white !important;
+        color: black !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        font-size: 11px !important;
+        line-height: 1.45 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      header, nav, footer, .no-print, #toastNotification, #btnScrollTop, #manualModal {
+        display: none !important;
+      }
+      main {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #content-print {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #printable-area {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+        height: 278mm !important;
+        max-height: 278mm !important;
+        margin: 0 !important;
+        padding: 13px 15px !important;
+        border: 2px solid #0f172a !important;
+        border-radius: 4px !important;
+        box-shadow: none !important;
+        box-sizing: border-box !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      .print-grid {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 10px !important;
+        flex: 1 !important;
+      }
+      .print-col {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 8px !important;
+      }
+      .print-box {
+        justify-content: flex-start !important;
+        flex: 1 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans pb-28 antialiased min-h-screen">
+
+  <!-- トースト通知 -->
+  <div id="toastNotification" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 opacity-0 pointer-events-none max-w-sm w-11/12">
+    <div id="toastContent" class="p-3.5 rounded-xl shadow-xl border text-xs font-bold flex items-center gap-2.5 bg-slate-900 text-white border-slate-700">
+      <span id="toastIcon" class="text-base">ℹ️</span>
+      <span id="toastMsg" class="flex-1 leading-snug">メッセージ</span>
+    </div>
+  </div>
+
+  <!-- ヘッダー（Pro専用ゴールドアクセント） -->
+  <header class="bg-slate-950 text-white sticky top-0 z-30 shadow-md border-b border-amber-500/40">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] px-2 py-0.5 bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-black rounded shadow-xs">👑 PRO v3.0</span>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight">軽貨物 業務の記録簿 Pro</h1>
+          <button type="button" onclick="openManualModal()" class="text-[11px] px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/60 font-extrabold rounded-full transition-colors">
+            📖 使い方・根拠
+          </button>
+        </div>
+        <p id="headerProfileSummary" class="text-xs text-slate-300 mt-0.5 font-semibold">乗務員: 未設定 | 車両: 未設定</p>
+      </div>
+      <div class="flex items-center gap-1.5 bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700">
+        <button type="button" onclick="changeDate(-1)" class="p-1 hover:bg-slate-700 rounded text-xs font-bold">◀</button>
+        <input type="date" id="recordDateInput" onchange="onDateChange(this.value)" class="bg-slate-900 text-white border-0 rounded px-1.5 py-0.5 text-xs font-bold focus:outline-none">
+        <button type="button" onclick="changeDate(1)" class="p-1 hover:bg-slate-700 rounded text-xs font-bold">▶</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテナ -->
+  <main class="max-w-3xl mx-auto px-3.5 pt-3.5 space-y-3.5">
+
+    <!-- 上部クイックジャンプバー（日中の誤打刻防止 ＋ カレンダー即記録） -->
+    <div class="grid grid-cols-3 gap-1.5 no-print">
+      <button type="button" onclick="jumpToSection('section-via')" class="py-2.5 px-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-extrabold rounded-xl border-2 border-blue-700 shadow-sm text-[11px] sm:text-xs flex items-center justify-center gap-1 transition-all">
+        <span>📍</span>
+        <span>経過地点</span>
+      </button>
+      <button type="button" onclick="jumpToSection('section-break')" class="py-2.5 px-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-extrabold rounded-xl border-2 border-emerald-700 shadow-sm text-[11px] sm:text-xs flex items-center justify-center gap-1 transition-all">
+        <span>☕</span>
+        <span>休憩記録</span>
+      </button>
+      <button type="button" onclick="addToGoogleCalendar()" class="py-2.5 px-2 bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-slate-950 font-black rounded-xl border-2 border-amber-600 shadow-sm text-[11px] sm:text-xs flex items-center justify-center gap-1 transition-all">
+        <span>📅</span>
+        <span>カレンダーに記録</span>
+      </button>
+    </div>
+
+    <!-- 5タブナビゲーション（Pro版：④収支タブ搭載） -->
+    <div class="grid grid-cols-5 gap-1 bg-white rounded-xl p-1 shadow-sm border border-slate-300 text-[11px] sm:text-xs font-extrabold text-slate-800 no-print">
+      <button type="button" onclick="switchTab('drive')" id="tab-drive" class="py-2.5 rounded-lg text-center bg-brand-800 text-white shadow-sm transition-colors">① 運行</button>
+      <button type="button" onclick="switchTab('wait')" id="tab-wait" class="py-2.5 rounded-lg text-center hover:bg-slate-50 transition-colors">② 待機</button>
+      <button type="button" onclick="switchTab('rollcall')" id="tab-rollcall" class="py-2.5 rounded-lg text-center hover:bg-slate-50 transition-colors">③ 点呼</button>
+      <button type="button" onclick="switchTab('finance')" id="tab-finance" class="py-2.5 rounded-lg text-center hover:bg-slate-50 transition-colors text-amber-800">④ 収支</button>
+      <button type="button" onclick="switchTab('print')" id="tab-print" class="py-2.5 rounded-lg text-center hover:bg-slate-50 transition-colors">⑤ 帳票</button>
+    </div>
+
+    <!-- TAB 1: ① 運行（打刻・経過地点・休憩） -->
+    <div id="content-drive" class="space-y-3.5">
+
+      <!-- ドライバー情報・車両・カスタム候補・Pro GAS設定 -->
+      <details id="settingsAccordion" class="bg-white rounded-xl shadow-sm border border-slate-300 text-xs overflow-hidden group">
+        <summary class="px-3.5 py-2.5 bg-slate-50 font-extrabold text-slate-800 flex items-center justify-between cursor-pointer select-none">
+          <span class="flex items-center gap-1.5">
+            <span>👤</span>
+            <span>ドライバー情報・車両・よく使う場所・Proシート連携設定</span>
+          </span>
+          <span class="text-[11px] text-brand-800 font-extrabold group-open:rotate-180 transition-transform">▼</span>
+        </summary>
+        <div class="p-3.5 space-y-3 bg-white border-t border-slate-200">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-extrabold text-slate-800 mb-1">名前（運転者氏名）</label>
+              <input type="text" id="cfgDriverName" placeholder="例: 配送 太郎" oninput="saveDriverProfileSettings()" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50 focus:bg-white font-bold text-slate-900">
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-slate-800 mb-1">車両番号（事業用黒ナンバー）</label>
+              <input type="text" id="cfgVehicleNo" placeholder="例: 〇〇 480 あ 12-34" oninput="saveDriverProfileSettings()" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50 focus:bg-white font-mono font-bold text-slate-900">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label class="block text-xs font-extrabold text-slate-800 mb-1">所属（会社名・屋号等）</label>
+              <input type="text" id="cfgAffiliation" placeholder="例: 〇〇運送 / 個人事業主" oninput="saveDriverProfileSettings()" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50 focus:bg-white font-semibold text-slate-900">
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-slate-800 mb-1">営業所</label>
+              <input type="text" id="cfgBranchOffice" placeholder="例: 本社営業所" oninput="saveDriverProfileSettings()" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50 focus:bg-white font-semibold text-slate-900">
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-slate-800 mb-1">担当コース (標準)</label>
+              <input type="text" id="cfgDefaultRoute" placeholder="例: 中央01便" oninput="saveDriverProfileSettings()" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50 focus:bg-white font-semibold text-slate-900">
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-slate-800 mb-1">点呼執行者 (標準)</label>
+              <input type="text" id="cfgDefaultManager" placeholder="例: 安全運行管理者 / 自主確認" oninput="saveDriverProfileSettings()" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50 focus:bg-white font-semibold text-slate-900">
+            </div>
+          </div>
+
+          <!-- GAS連携設定（Pro確定申告自動集計対応） -->
+          <div class="pt-2 border-t border-slate-200 space-y-1.5">
+            <label class="block text-xs font-extrabold text-emerald-900">📊 Googleスプレッドシート連携URL（Pro版：確定申告月次サマリー自動生成）</label>
+            <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/.../exec" oninput="saveDriverProfileSettings()" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50 font-mono text-slate-900">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold text-slate-700">※初期状態は空欄（端末内保存）</span>
+              <button type="button" onclick="copyProGasCode()" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-950 font-extrabold rounded border border-amber-400 text-[11px]">
+                👑 Pro確定申告対応GASコードをコピー
+              </button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- 業務開始・終了カード -->
+      <section class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-300 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+            <span>⏱️</span>
+            <span>業務の開始・終了（出庫〜帰庫）</span>
+          </h2>
+          <button type="button" id="btnToggleStampLock" onclick="toggleStampLock()" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold bg-slate-100 text-slate-800 border-slate-400">
+            🔓 誤打刻ロック: OFF
+          </button>
+        </div>
+
+        <div id="stampConfirmBanner" class="hidden p-2.5 bg-amber-50 border-2 border-amber-400 rounded-xl text-xs space-y-2">
+          <p id="stampConfirmMsg" class="font-extrabold text-amber-950">⚠️ すでに打刻済みです。現在時刻で上書きしますか？</p>
+          <div class="flex gap-2">
+            <button type="button" onclick="confirmOverwriteStamp()" class="flex-1 py-2 bg-amber-600 text-white font-extrabold rounded-lg">はい、上書きする</button>
+            <button type="button" onclick="cancelOverwriteStamp()" class="flex-1 py-2 bg-white border border-slate-400 text-slate-800 font-bold rounded-lg">キャンセル</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-300 space-y-2">
+            <div class="text-xs font-extrabold text-emerald-950">🟢 業務開始（出庫）</div>
+            <button type="button" onclick="requestStamp('startTime')" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold rounded-xl shadow text-xs sm:text-sm">
+              ⏱️ 開始打刻
+            </button>
+            <input type="time" id="startTime" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-400 rounded-lg bg-white text-sm font-mono font-extrabold text-slate-900 text-center">
+            <input type="text" id="startLocation" placeholder="開始地点（車庫・拠点）" oninput="onFieldUpdate()" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs font-semibold text-slate-900">
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-300 space-y-2">
+            <div class="text-xs font-extrabold text-rose-950">🔴 業務終了（帰庫）</div>
+            <button type="button" onclick="requestStamp('endTime')" class="w-full py-3 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-extrabold rounded-xl shadow text-xs sm:text-sm">
+              ⏱️ 終了打刻
+            </button>
+            <input type="time" id="endTime" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-400 rounded-lg bg-white text-sm font-mono font-extrabold text-slate-900 text-center">
+            <input type="text" id="endLocation" placeholder="終了地点（車庫・自宅）" oninput="onFieldUpdate()" class="w-full p-1.5 border border-slate-300 rounded-lg bg-white text-xs font-semibold text-slate-900">
+          </div>
+        </div>
+
+        <div class="pt-1 text-xs">
+          <label class="text-xs font-extrabold text-slate-800 block mb-1">担当コース・便名 (任意)</label>
+          <input type="text" id="routeCode" placeholder="例: 中央01 / 1便" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 bg-slate-50 focus:bg-white">
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-1 text-xs items-end">
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">開始メーター (km)</label>
+            <input type="number" id="startOdo" placeholder="0" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono text-right font-extrabold text-slate-900">
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">終了メーター (km)</label>
+            <input type="number" id="endOdo" placeholder="0" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono text-right font-extrabold text-slate-900">
+          </div>
+          <div class="bg-slate-900 text-white p-2 rounded-lg text-center">
+            <span class="text-[11px] font-bold text-slate-200 block">走行距離</span>
+            <span id="distanceDisplay" class="text-sm font-black font-mono text-amber-300">0 km</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 主な経過地点 -->
+      <section id="section-via" class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-300 space-y-2.5 transition-all">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <h2 class="text-sm font-extrabold text-slate-900">📍 主な経過地点・集配エリア（到着・出発）</h2>
+          <button type="button" onclick="addViaPoint()" class="px-3 py-1.5 bg-brand-800 text-white font-bold rounded-lg text-xs shadow-sm">＋ 行を追加</button>
+        </div>
+
+        <div class="bg-blue-50/80 border border-blue-300 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-brand-900">⭐ よく使う経過地点（タップで即到着打刻）</span>
+            <button type="button" onclick="togglePresetEdit('via')" id="btnEditViaPresets" class="text-xs font-extrabold text-brand-800 underline">整理する</button>
+          </div>
+          <div id="viaQuickChips" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex gap-1.5 pt-0.5">
+            <input type="text" id="inlineViaPresetInput" placeholder="よく行く拠点・エリア名を登録（例: 〇〇センター）" class="flex-1 p-1.5 border border-blue-300 rounded-lg text-xs font-semibold text-slate-900 bg-white">
+            <button type="button" onclick="addCustomPreset('via', 'inlineViaPresetInput')" class="px-3 py-1.5 bg-brand-800 text-white font-extrabold rounded-lg text-xs whitespace-nowrap shadow-sm">＋ 地点登録</button>
+          </div>
+        </div>
+
+        <div id="viaPointsContainer" class="space-y-2"></div>
+      </section>
+
+      <!-- 休憩・睡眠記録 -->
+      <section id="section-break" class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-300 space-y-2.5 transition-all">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">☕ 休憩・睡眠の記録</h2>
+            <span id="totalBreakSummary" class="text-xs font-extrabold text-emerald-800">合計休憩: 0分</span>
+          </div>
+          <button type="button" onclick="addBreakSlot()" class="px-3 py-1.5 bg-emerald-700 text-white font-bold rounded-lg text-xs shadow-sm">＋ 休憩追加</button>
+        </div>
+
+        <div class="bg-emerald-50/80 border border-emerald-300 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-emerald-950">⭐ よく使う休憩場所（タップで即休憩開始）</span>
+            <button type="button" onclick="togglePresetEdit('break')" id="btnEditBreakPresets" class="text-xs font-extrabold text-emerald-900 underline">整理する</button>
+          </div>
+          <div id="breakQuickChips" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex gap-1.5 pt-0.5">
+            <input type="text" id="inlineBreakPresetInput" placeholder="よく使う休憩場所を登録（例: 道の駅 / 〇〇PA）" class="flex-1 p-1.5 border border-emerald-300 rounded-lg text-xs font-semibold text-slate-900 bg-white">
+            <button type="button" onclick="addCustomPreset('break', 'inlineBreakPresetInput')" class="px-3 py-1.5 bg-emerald-700 text-white font-extrabold rounded-lg text-xs whitespace-nowrap shadow-sm">＋ 場所登録</button>
+          </div>
+        </div>
+
+        <div id="breaksContainer" class="space-y-2"></div>
+      </section>
+    </div>
+
+    <!-- TAB 2: ② 待機（荷待ち30分以上・荷役・事故） -->
+    <div id="content-wait" class="hidden space-y-3.5">
+      <section class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-300 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <h2 class="text-sm font-extrabold text-slate-900">⏳ 荷主都合による待機時間（30分以上義務）</h2>
+          <span id="waitingDurationBadge" class="px-2.5 py-0.5 bg-slate-200 text-slate-900 font-extrabold rounded-full text-xs">待機: 0分</span>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">集貨・配達等の地点 (荷待ち場所)</label>
+            <input type="text" id="waitingPlace" placeholder="例: 〇〇物流センター第2バース" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-semibold text-slate-900">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs font-extrabold text-slate-800 block mb-1">荷主指定の到着時刻</label>
+              <input type="time" id="waitingDesignatedTime" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900">
+            </div>
+            <div>
+              <label class="text-xs font-extrabold text-slate-800 block mb-1">実際の到着時刻</label>
+              <div class="flex gap-1">
+                <input type="time" id="waitingArrivalTime" onchange="onFieldUpdate()" class="flex-1 p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900">
+                <button type="button" onclick="stampSimpleField('waitingArrivalTime')" class="px-2.5 bg-amber-600 text-white font-bold rounded-lg text-[11px]">打刻</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs font-extrabold text-slate-800 block mb-1">荷役開始時刻 (待機終了)</label>
+              <div class="flex gap-1">
+                <input type="time" id="cargoStartTime" onchange="onFieldUpdate()" class="flex-1 p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900">
+                <button type="button" onclick="stampSimpleField('cargoStartTime')" class="px-2.5 bg-amber-600 text-white font-bold rounded-lg text-[11px]">打刻</button>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-extrabold text-slate-800 block mb-1">現場出発時刻</label>
+              <div class="flex gap-1">
+                <input type="time" id="waitingDepartureTime" onchange="onFieldUpdate()" class="flex-1 p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900">
+                <button type="button" onclick="stampSimpleField('waitingDepartureTime')" class="px-2.5 bg-slate-800 text-white font-bold rounded-lg text-[11px]">打刻</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <label class="text-xs font-extrabold text-slate-800 block mb-1">荷役作業・附帯業務</label>
+              <select id="cargoWorkType" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-bold text-slate-900">
+                <option value="なし">なし</option>
+                <option value="手積み・手降ろし（バラ）">手積み・手降ろし（バラ）</option>
+                <option value="カゴ車・パレット荷役">カゴ車・パレット荷役</option>
+                <option value="仕分け・検品・附帯業務">仕分け・検品・附帯業務</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-extrabold text-slate-800 block mb-1">荷主確認状況</label>
+              <select id="cargoConfirmation" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-bold text-slate-900">
+                <option value="口頭確認あり">口頭確認あり</option>
+                <option value="サイン・受領印あり">サイン・受領印あり</option>
+                <option value="荷主不在（写真・記録保全）">荷主不在（写真・記録保全）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-300 space-y-2.5 text-xs">
+        <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-200 pb-2">🚨 事故・著しい遅延・車両異常</h2>
+        <select id="incidentFlag" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-extrabold text-slate-900">
+          <option value="なし">異常なし（順調運行）</option>
+          <option value="交通渋滞による遅延">交通渋滞による著しい遅延</option>
+          <option value="悪天候・通行止め">悪天候・通行止めによる迂回遅延</option>
+          <option value="車両故障・パンク">車両故障・パンク等</option>
+          <option value="交通事故・物損">交通事故・接触・荷物破損</option>
+        </select>
+        <textarea id="incidentDetail" rows="2" placeholder="異常・遅延があった場合の概要・要因・講じた措置を記入" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-semibold text-slate-900"></textarea>
+      </section>
+    </div>
+
+    <!-- TAB 3: ③ 点呼（国交省公式様式例 完全準拠版） -->
+    <div id="content-rollcall" class="hidden space-y-3.5 text-xs">
+      <div class="bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-[11px] text-slate-800 leading-relaxed flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <strong>📌 国交省 点呼記録様式例 準拠ルール：</strong>
+          1人で事業を行っている場合で運転者自ら点呼を行ったときは「対面」を選択します（保存期間：1年間）。
+        </div>
+        <a href="https://www.mlit.go.jp/jidosha/jidosha_tk2_000172.html" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-brand-800 border border-blue-300 rounded-lg font-extrabold whitespace-nowrap">
+          🏛️ 国交省の元様式例 ↗
+        </a>
+      </div>
+
+      <section class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-300 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <h2 class="text-sm font-extrabold text-slate-900">📋 業務前点呼（国交省様式例準拠）</h2>
+          <button type="button" onclick="setAllRollCallGood()" class="px-3 py-1.5 bg-emerald-600 text-white font-bold rounded-lg text-xs shadow-sm">✅ 全項目「良好・有」</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">1. 点呼執行者名</label>
+            <input type="text" id="preRollCallExecutor" placeholder="管理者名 / 自主確認" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-semibold text-slate-900">
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">2. 点呼方法</label>
+            <select id="preRollCallMethod" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-bold text-slate-900">
+              <option value="対面">対面（1人事業主の自主点呼含む）</option>
+              <option value="電話・IT点呼">その他（電話・IT点呼）</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">3. アルコール検知器の使用有無</label>
+            <select id="preAlcoholDetectorUsed" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-extrabold text-slate-900">
+              <option value="有">有（使用済）</option>
+              <option value="無">無</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">4. 酒気帯びの有無 (mg/L)</label>
+            <div class="flex gap-1">
+              <select id="preAlcoholStatus" onchange="onFieldUpdate()" class="w-20 p-2 border border-slate-300 rounded-lg bg-slate-50 font-extrabold text-slate-900">
+                <option value="無">無</option>
+                <option value="有">有</option>
+              </select>
+              <input type="text" id="preAlcohol" value="0.00" oninput="onFieldUpdate()" class="flex-1 p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono font-extrabold text-slate-900 text-right">
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">5. 日常点検の状況</label>
+            <select id="preDailyInspection" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-extrabold text-slate-900">
+              <option value="良好">良好（異常なし）</option>
+              <option value="要整備">要整備・補充あり</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">6. 疾病・疲労・睡眠不足等の状況</label>
+            <select id="preHealth" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-extrabold text-slate-900">
+              <option value="良好">良好（睡眠十分）</option>
+              <option value="やや疲労（休憩徹底）">やや疲労（休憩徹底）</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-extrabold text-slate-800 block mb-1">7. その他必要な指示事項（天候等）</label>
+          <input type="text" id="preInstruction" value="法令遵守・車間距離確保" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-semibold text-slate-900">
+        </div>
+      </section>
+
+      <section class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-300 space-y-2.5">
+        <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-200 pb-2">📋 業務後点呼（国交省様式例準拠）</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">1. 点呼執行者名</label>
+            <input type="text" id="postRollCallExecutor" placeholder="管理者名 / 自主確認" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-semibold text-slate-900">
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">2. 点呼方法</label>
+            <select id="postRollCallMethod" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-bold text-slate-900">
+              <option value="対面">対面（1人事業主の自主点呼含む）</option>
+              <option value="電話・IT点呼">その他（電話・IT点呼）</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">3. アルコール検知器の使用有無</label>
+            <select id="postAlcoholDetectorUsed" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-extrabold text-slate-900">
+              <option value="有">有（使用済）</option>
+              <option value="無">無</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">4. 酒気帯びの有無 (mg/L)</label>
+            <div class="flex gap-1">
+              <select id="postAlcoholStatus" onchange="onFieldUpdate()" class="w-20 p-2 border border-slate-300 rounded-lg bg-slate-50 font-extrabold text-slate-900">
+                <option value="無">無</option>
+                <option value="有">有</option>
+              </select>
+              <input type="text" id="postAlcohol" value="0.00" oninput="onFieldUpdate()" class="flex-1 p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono font-extrabold text-slate-900 text-right">
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">5. 自動車・道路及び運行の状況</label>
+            <select id="postVehicleStatus" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-extrabold text-slate-900">
+              <option value="異常なし">異常なし</option>
+              <option value="要点検・報告事項あり">要点検・報告事項あり</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">6. 交替運転者に対する通告</label>
+            <select id="postReliefDriverNotice" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-extrabold text-slate-900">
+              <option value="なし（1人乗務）">なし（1人乗務）</option>
+              <option value="通告実施済">通告実施済</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-extrabold text-slate-800 block mb-1">7. その他必要な指示事項（業務後）</label>
+          <input type="text" id="postInstruction" value="なし（施錠・車両点検完了）" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-semibold text-slate-900">
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 4: ④ 収支（Pro専用：売上・経費・確定申告集計連動） -->
+    <div id="content-finance" class="hidden space-y-3.5 text-xs">
+      <section class="bg-white rounded-xl p-3.5 shadow-sm border-2 border-amber-300 space-y-3">
+        <div class="flex items-center justify-between border-b border-amber-200 pb-2">
+          <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+            <span>👑</span>
+            <span>売上・経費・粗利記録（確定申告自動集計）</span>
+          </h2>
+          <span class="px-2 py-0.5 bg-amber-100 text-amber-950 font-black rounded text-[10px]">PRO機能</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">売上区分</label>
+            <select id="revenueType" onchange="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 font-bold text-slate-900">
+              <option value="日当（チャーター）">日当（チャーター）</option>
+              <option value="個建て（宅配）">個建て（宅配）</option>
+              <option value="スポット便">スポット便</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">本日の総売上 (円)</label>
+            <input type="number" id="totalRevenue" placeholder="例: 18000" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono text-right font-extrabold text-slate-900">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">ガソリン代 (円)</label>
+            <input type="number" id="expenseGas" placeholder="0" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono text-right font-bold text-slate-900">
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">給油量 (L)</label>
+            <input type="number" step="0.1" id="gasLiter" placeholder="0.0" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono text-right font-bold text-slate-900">
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">高速・ETC代 (円)</label>
+            <input type="number" id="expenseToll" placeholder="0" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono text-right font-bold text-slate-900">
+          </div>
+          <div>
+            <label class="text-xs font-extrabold text-slate-800 block mb-1">その他経費 (円)</label>
+            <input type="number" id="expenseOther" placeholder="0" oninput="onFieldUpdate()" class="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono text-right font-bold text-slate-900">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-2">
+          <div class="p-2.5 bg-slate-100 rounded-xl text-center">
+            <span class="text-[11px] font-bold text-slate-600 block">総経費</span>
+            <span id="totalExpenseDisplay" class="text-sm font-black font-mono text-rose-700">0円</span>
+          </div>
+          <div class="p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-center col-span-2">
+            <span class="text-[11px] font-bold text-emerald-900 block">本日の粗利益（売上 − 経費）</span>
+            <span id="netProfitDisplay" class="text-base font-black font-mono text-emerald-800">0円</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 5: ⑤ 帳票（LINE日報・カレンダー記録・シート送信・A4印刷） -->
+    <div id="content-print" class="hidden space-y-3.5">
+
+      <!-- LINE日報生成 -->
+      <section class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-300 space-y-2.5 no-print">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <h2 class="text-sm font-extrabold text-slate-900">💬 LINE日報生成</h2>
+          <span class="text-xs font-bold text-slate-700">法定標準フォーマット</span>
+        </div>
+        <textarea id="lineReportPreview" rows="7" class="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-mono text-slate-900 bg-slate-50 leading-relaxed"></textarea>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="copyLineReport()" class="py-2.5 bg-slate-800 text-white font-bold rounded-xl text-xs shadow">📋 文面をコピー</button>
+          <button type="button" onclick="sendLineDirect()" class="py-2.5 bg-[#06C755] text-white font-bold rounded-xl text-xs shadow">💬 LINEアプリで送信</button>
+        </div>
+      </section>
+
+      <!-- カレンダー記録・クラウド送信・A4印刷・CSV出力アクションバー（Pro版4ボタン構成） -->
+      <section class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-300 grid grid-cols-2 sm:grid-cols-4 gap-2 no-print">
+        <button type="button" onclick="addToGoogleCalendar()" class="py-3 px-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl text-xs shadow flex flex-col items-center justify-center gap-0.5 border border-amber-600">
+          <span class="text-base">📅</span>
+          <span>カレンダーに記録</span>
+        </button>
+        <button type="button" onclick="sendToGoogleSheets()" class="py-3 px-2 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold rounded-xl text-xs shadow flex flex-col items-center justify-center gap-0.5">
+          <span class="text-base">📊</span>
+          <span>シート送信(確定申告)</span>
+        </button>
+        <button type="button" onclick="window.print()" class="py-3 px-2 bg-brand-800 hover:bg-brand-900 text-white font-extrabold rounded-xl text-xs shadow flex flex-col items-center justify-center gap-0.5">
+          <span class="text-base">🖨️</span>
+          <span>A4印刷 / PDF</span>
+        </button>
+        <button type="button" onclick="exportCsv()" class="py-3 px-2 bg-slate-800 hover:bg-slate-900 text-white font-extrabold rounded-xl text-xs shadow flex flex-col items-center justify-center gap-0.5">
+          <span class="text-base">📥</span>
+          <span>CSV保存</span>
+        </button>
+      </section>
+
+      <!-- 国交省基準 業務の記録書（A4縦1ページ高密度2カラム帳票） -->
+      <section id="printable-area" class="bg-white p-4 rounded-xl border-2 border-slate-400 shadow-sm text-slate-900 space-y-2.5">
+        <div class="border-b-2 border-slate-900 pb-2 flex flex-wrap justify-between items-end gap-2">
+          <div>
+            <span class="text-[10px] px-2 py-0.5 bg-slate-900 text-white font-bold rounded">2025年4月法改正・国交省様式例準拠 貨物軽自動車運送事業</span>
+            <h2 class="text-base sm:text-lg font-black text-slate-900 mt-1">業務の記録書 兼 点呼記録簿（乗務・点呼・動態記録）</h2>
+          </div>
+          <div class="text-right text-[11px] flex items-center gap-3">
+            <div><strong>記録日:</strong> <span id="prDate" class="font-bold">----</span></div>
+            <div><strong>事業者:</strong> <span id="prCompany" class="font-bold">未設定</span></div>
+            <div class="border border-slate-600 px-2.5 py-1 text-center rounded bg-slate-50">
+              <span class="text-[9px] block text-slate-700 leading-none font-bold">管理者確認印</span>
+              <span class="text-xs font-bold text-slate-400">印</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-300 rounded p-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+          <div><span class="text-slate-700 font-bold">運転者氏名:</span><br><strong id="prDriver" class="text-slate-900">未設定</strong></div>
+          <div><span class="text-slate-700 font-bold">車両番号:</span><br><strong id="prVehicle" class="font-mono text-slate-900">未設定</strong></div>
+          <div><span class="text-slate-700 font-bold">営業所・所属:</span><br><span id="prAffiliation" class="font-bold text-slate-900">未設定</span></div>
+          <div><span class="text-slate-700 font-bold">担当コース:</span><br><span id="prRouteCode" class="font-bold text-slate-900">---</span></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 print-grid text-xs">
+          <div class="space-y-2 print-col">
+            <div class="border border-slate-300 rounded p-2 print-box space-y-1">
+              <div class="font-extrabold text-slate-900 border-b border-dashed border-slate-300 pb-1">1. 業務開始・終了及び走行距離</div>
+              <div><strong>開始:</strong> <span id="prStart">--:--</span>（<span id="prStartLoc">---</span>）</div>
+              <div><strong>終了:</strong> <span id="prEnd">--:--</span>（<span id="prEndLoc">---</span>）</div>
+              <div><strong>メーター:</strong> <span id="prOdo">0 km → 0 km（実走 0 km）</span></div>
+            </div>
+
+            <div class="border border-slate-300 rounded p-2 print-box space-y-1">
+              <div class="font-extrabold text-slate-900 border-b border-dashed border-slate-300 pb-1">2. 主な経過地点（到着・出発）</div>
+              <div id="prViaPoints" class="whitespace-pre-line leading-relaxed">記録なし</div>
+            </div>
+
+            <div class="border border-slate-300 rounded p-2 print-box space-y-1">
+              <div class="font-extrabold text-slate-900 border-b border-dashed border-slate-300 pb-1">3. 休憩・睡眠の地点及び日時</div>
+              <div id="prBreaks" class="whitespace-pre-line leading-relaxed">記録なし</div>
+            </div>
+          </div>
+
+          <div class="space-y-2 print-col">
+            <div class="border border-slate-300 rounded p-2 print-box space-y-1">
+              <div class="font-extrabold text-slate-900 border-b border-dashed border-slate-300 pb-1">4. 業務前点呼（国交省様式例 7項目）</div>
+              <div id="prPreRollCall" class="leading-relaxed">---</div>
+            </div>
+
+            <div class="border border-slate-300 rounded p-2 print-box space-y-1">
+              <div class="font-extrabold text-slate-900 border-b border-dashed border-slate-300 pb-1">5. 業務後点呼（国交省様式例 7項目）</div>
+              <div id="prPostRollCall" class="leading-relaxed">---</div>
+            </div>
+
+            <div class="border border-slate-300 rounded p-2 print-box space-y-1">
+              <div class="font-extrabold text-slate-900 border-b border-dashed border-slate-300 pb-1">6. 荷主都合の待機・荷役作業</div>
+              <div id="prWaiting" class="leading-relaxed">待機時間: 0分 / 荷役: なし</div>
+            </div>
+
+            <div class="border border-slate-300 rounded p-2 print-box space-y-1">
+              <div class="font-extrabold text-slate-900 border-b border-dashed border-slate-300 pb-1">7. 事故・著しい遅延・異常</div>
+              <div id="prIncident" class="leading-relaxed">異常なし</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="border border-slate-300 rounded p-2 bg-slate-50 text-[10.5px] text-slate-800 leading-snug">
+          <strong>備考（法定保存期間：1年間）：</strong> 貨物軽自動車運送事業輸送安全規則に基づき記録・保存する。（※1人で事業を行っている場合で運転者自ら点呼を行った場合は「対面」として記録）
+        </div>
+      </section>
+    </div>
+
+    <!-- フッター -->
+    <footer class="pt-2 pb-6 text-center text-xs text-slate-700 space-y-2 no-print">
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <button type="button" onclick="openManualModal()" class="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold rounded-xl border border-emerald-800 shadow-sm inline-flex items-center gap-1.5">
+          <span>📖</span>
+          <span>使い方マニュアル・国交省根拠</span>
+        </button>
+        <a href="https://www.mlit.go.jp/jidosha/jidosha_tk2_000172.html" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-brand-900 font-extrabold rounded-xl border border-blue-300 shadow-sm inline-flex items-center gap-1.5">
+          <span>🏛️</span>
+          <span>国交省 公式様式例・FAQ ↗</span>
+        </a>
+      </div>
+      <p class="text-[11px] text-slate-500">※Pro版は無料版（LocalStorage）の記録・設定を自動継承します。</p>
+    </footer>
+
+  </main>
+
+  <!-- マニュアルモーダル -->
+  <div id="manualModal" class="fixed inset-0 bg-slate-950/80 z-50 hidden flex items-center justify-center p-3 backdrop-blur-sm no-print">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto shadow-2xl border border-slate-300 p-4 space-y-3.5 text-slate-900 text-xs leading-relaxed">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+        <h3 class="text-sm font-extrabold text-slate-900">👑 Pro版（v3.0）追加機能ガイド</h3>
+        <button type="button" onclick="closeManualModal()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg font-extrabold">✕ 閉じる</button>
+      </div>
+      <div class="p-3 bg-amber-50 border border-amber-300 rounded-xl space-y-1.5">
+        <div class="font-black text-amber-950">📅 「カレンダーに記録」ボタンの使い方</div>
+        <p>画面上部および「⑤ 帳票」タブにある黄色い<strong>「📅 カレンダーに記録」</strong>をタップすると、その日の業務開始・終了時刻、コース、実走行距離、休憩時間、点呼結果、売上・経費が自動入力された状態でGoogleカレンダーの予定作成画面が開きます。あとは「保存」を押すだけで毎月の稼働実績がカレンダー上で一覧管理できます。</p>
+      </div>
+      <div class="p-3 bg-emerald-50 border border-emerald-300 rounded-xl space-y-1.5">
+        <div class="font-black text-emerald-950">📊 確定申告「月次サマリー」自動集計GAS</div>
+        <p>上部設定欄の<strong>「👑 Pro確定申告対応GASコードをコピー」</strong>をスプレッドシートのApps Scriptへ貼り付けてデプロイすれば、日々の記録とあわせて「確定申告_月次サマリー」シート（稼働日数・距離・売上・経費・所得金額）が全自動生成されます。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 先頭へ戻るFAB -->
+  <button id="btnScrollTop" type="button" onclick="scrollToTop()" aria-label="先頭へ戻る" style="bottom: calc(1.25rem + env(safe-area-inset-bottom)); z-index: 9999;" class="fixed right-4 py-3 px-4 bg-brand-900/95 hover:bg-slate-800 text-white rounded-full shadow-2xl border-2 border-white/30 transition-all duration-200 opacity-0 pointer-events-none active:scale-95 flex items-center justify-center gap-1.5 text-xs font-extrabold no-print">
+    <span>⬆️</span>
+    <span>先頭</span>
+  </button>
+
+  <script>
+    // 無料版と共通のLocalStorageキー（データ自動継承）
+    const RECORDS_KEY = 'r130_driver_records_v4';
+    const SETTINGS_KEY = 'r130_driver_settings_v4';
+    const PRESETS_KEY = 'r130_driver_presets_v4';
+
+    let selectedDate = getTodayStr();
+    let currentViaPoints = [];
+    let currentBreaks = [];
+    let isStampLocked = false;
+    let pendingStampField = null;
+    let editPresetMode = { via: false, break: false };
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getNowTimeStr() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function getSettings() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+        if (s && typeof s === 'object') return s;
+      } catch (e) {}
+      return { driver: '', vehicle: '', affiliation: '', office: '', defaultRoute: '', manager: '', gasUrl: '' };
+    }
+
+    function saveDriverProfileSettings() {
+      const s = {
+        driver: (document.getElementById('cfgDriverName').value || '').trim(),
+        vehicle: (document.getElementById('cfgVehicleNo').value || '').trim(),
+        affiliation: (document.getElementById('cfgAffiliation').value || '').trim(),
+        office: (document.getElementById('cfgBranchOffice').value || '').trim(),
+        defaultRoute: (document.getElementById('cfgDefaultRoute').value || '').trim(),
+        manager: (document.getElementById('cfgDefaultManager').value || '').trim(),
+        gasUrl: (document.getElementById('cfgGasUrl').value || '').trim()
+      };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+      updateHeaderSummary();
+      refreshAllPreviews();
+    }
+
+    function loadSettingsUI() {
+      const s = getSettings();
+      document.getElementById('cfgDriverName').value = s.driver || '';
+      document.getElementById('cfgVehicleNo').value = s.vehicle || '';
+      document.getElementById('cfgAffiliation').value = s.affiliation || '';
+      document.getElementById('cfgBranchOffice').value = s.office || '';
+      document.getElementById('cfgDefaultRoute').value = s.defaultRoute || '';
+      document.getElementById('cfgDefaultManager').value = s.manager || '';
+      document.getElementById('cfgGasUrl').value = s.gasUrl || '';
+      updateHeaderSummary();
+    }
+
+    function updateHeaderSummary() {
+      const s = getSettings();
+      document.getElementById('headerProfileSummary').textContent = `乗務員: ${s.driver || '未設定'} | 車両: ${s.vehicle || '未設定'}`;
+    }
+
+    function getPresets() {
+      try {
+        const p = JSON.parse(localStorage.getItem(PRESETS_KEY));
+        if (p && typeof p === 'object') {
+          return {
+            via: Array.isArray(p.via) ? p.via : [],
+            break: Array.isArray(p.break) ? p.break : []
+          };
+        }
+      } catch (e) {}
+      return { via: [], break: [] };
+    }
+
+    function savePresets(p) {
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(p));
+      renderPresetsUI();
+    }
+
+    function addCustomPreset(type, inputId) {
+      const inp = document.getElementById(inputId);
+      const val = (inp && inp.value ? inp.value : '').trim();
+      if (!val) {
+        showToast('登録する名称を入力してください', 'error');
+        return;
+      }
+      const p = getPresets();
+      if (!p[type].includes(val)) p[type].push(val);
+      inp.value = '';
+      savePresets(p);
+      showToast(`「${val}」を登録しました！`, 'success');
+    }
+
+    function removeCustomPreset(type, idx) {
+      const p = getPresets();
+      p[type].splice(idx, 1);
+      savePresets(p);
+    }
+
+    function togglePresetEdit(type) {
+      editPresetMode[type] = !editPresetMode[type];
+      const btn = document.getElementById(type === 'via' ? 'btnEditViaPresets' : 'btnEditBreakPresets');
+      if (btn) btn.textContent = editPresetMode[type] ? '完了' : '整理する';
+      renderPresetsUI();
+    }
+
+    function renderPresetsUI() {
+      const p = getPresets();
+      document.getElementById('viaQuickChips').innerHTML = p.via.length > 0 ? p.via.map((item, idx) => `
+        <div class="inline-flex items-center rounded-lg overflow-hidden border border-blue-400 bg-white">
+          <button type="button" onclick="quickAddVia('${item.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 hover:bg-blue-100 text-brand-900 font-extrabold text-xs">＋ ${item}</button>
+          ${editPresetMode.via ? `<button type="button" onclick="removeCustomPreset('via', ${idx})" class="px-2 py-1.5 bg-rose-50 text-rose-700 border-l border-blue-300 font-bold text-[11px]">🗑️</button>` : ''}
+        </div>
+      `).join('') : '<span class="text-xs text-slate-600">未登録（下の入力欄から登録できます）</span>';
+
+      document.getElementById('breakQuickChips').innerHTML = p.break.length > 0 ? p.break.map((item, idx) => `
+        <div class="inline-flex items-center rounded-lg overflow-hidden border border-emerald-400 bg-white">
+          <button type="button" onclick="quickAddBreak('${item.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 hover:bg-emerald-100 text-emerald-950 font-extrabold text-xs">＋ ${item}</button>
+          ${editPresetMode.break ? `<button type="button" onclick="removeCustomPreset('break', ${idx})" class="px-2 py-1.5 bg-rose-50 text-rose-700 border-l border-emerald-300 font-bold text-[11px]">🗑️</button>` : ''}
+        </div>
+      `).join('') : '<span class="text-xs text-slate-600">未登録（下の入力欄から登録できます）</span>';
+    }
+
+    function getAllRecords() {
+      try {
+        return JSON.parse(localStorage.getItem(RECORDS_KEY)) || {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function getDefaultRecord() {
+      const s = getSettings();
+      return {
+        startTime: '', endTime: '', startLocation: '', endLocation: '', startOdo: '', endOdo: '',
+        routeCode: s.defaultRoute || '',
+        viaPoints: [{ arrivalTime: '', departureTime: '', location: '' }],
+        breaks: [{ startTime: '', endTime: '', minutes: 0, location: '' }],
+        waitingPlace: '', waitingDesignatedTime: '', waitingArrivalTime: '', cargoStartTime: '', waitingDepartureTime: '',
+        cargoWorkType: 'なし', cargoConfirmation: '口頭確認あり', incidentFlag: 'なし', incidentDetail: '',
+        preRollCallExecutor: s.manager || '', preRollCallMethod: '対面', preAlcoholDetectorUsed: '有', preAlcoholStatus: '無',
+        preAlcohol: '0.00', preDailyInspection: '良好', preHealth: '良好', preInstruction: '法令遵守・車間距離確保',
+        postRollCallExecutor: s.manager || '', postRollCallMethod: '対面', postAlcoholDetectorUsed: '有', postAlcoholStatus: '無',
+        postAlcohol: '0.00', postVehicleStatus: '異常なし', postReliefDriverNotice: 'なし（1人乗務）', postInstruction: 'なし（施錠・車両点検完了）',
+        revenueType: '日当（チャーター）', totalRevenue: '', expenseGas: '', gasLiter: '', expenseToll: '', expenseOther: ''
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('recordDateInput').value = selectedDate;
+      loadSettingsUI();
+      renderPresetsUI();
+      loadDateRecord(selectedDate);
+      window.addEventListener('scroll', handleScrollTop, { passive: true, capture: true });
+      document.addEventListener('scroll', handleScrollTop, { passive: true, capture: true });
+      window.addEventListener('touchmove', handleScrollTop, { passive: true });
+    });
+
+    function handleScrollTop(e) {
+      const btn = document.getElementById('btnScrollTop');
+      if (!btn) return;
+      const pos = Math.max(window.scrollY || 0, document.documentElement.scrollTop || 0, document.body.scrollTop || 0);
+      if (pos > 60) {
+        btn.classList.remove('opacity-0', 'pointer-events-none');
+        btn.classList.add('opacity-100', 'pointer-events-auto');
+      } else {
+        btn.classList.add('opacity-0', 'pointer-events-none');
+        btn.classList.remove('opacity-100', 'pointer-events-auto');
+      }
+    }
+
+    function scrollToTop() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openManualModal() {
+      document.getElementById('manualModal').classList.remove('hidden');
+    }
+
+    function closeManualModal() {
+      document.getElementById('manualModal').classList.add('hidden');
+    }
+
+    function switchTab(tabId) {
+      ['drive', 'wait', 'rollcall', 'finance', 'print'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        const sec = document.getElementById(`content-${t}`);
+        if (t === tabId) {
+          btn.className = 'py-2.5 rounded-lg text-center bg-brand-800 text-white shadow-sm transition-colors';
+          sec.classList.remove('hidden');
+        } else {
+          btn.className = `py-2.5 rounded-lg text-center hover:bg-slate-50 transition-colors ${t === 'finance' ? 'text-amber-800' : ''}`;
+          sec.classList.add('hidden');
+        }
+      });
+      if (tabId === 'print') refreshAllPreviews();
+    }
+
+    function jumpToSection(secId) {
+      switchTab('drive');
+      setTimeout(() => {
+        const el = document.getElementById(secId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-4', 'ring-blue-400');
+          setTimeout(() => el.classList.remove('ring-4', 'ring-blue-400'), 1400);
+        }
+      }, 60);
+    }
+
+    function changeDate(delta) {
+      const d = new Date(selectedDate);
+      d.setDate(d.getDate() + delta);
+      selectedDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      document.getElementById('recordDateInput').value = selectedDate;
+      loadDateRecord(selectedDate);
+    }
+
+    function onDateChange(val) {
+      selectedDate = val || getTodayStr();
+      loadDateRecord(selectedDate);
+    }
+
+    function toggleStampLock() {
+      isStampLocked = !isStampLocked;
+      const btn = document.getElementById('btnToggleStampLock');
+      if (isStampLocked) {
+        btn.textContent = '🔒 誤打刻ロック: ON';
+        btn.className = 'px-2.5 py-1 rounded-lg border text-[11px] font-extrabold bg-amber-100 text-amber-950 border-amber-400';
+      } else {
+        btn.textContent = '🔓 誤打刻ロック: OFF';
+        btn.className = 'px-2.5 py-1 rounded-lg border text-[11px] font-extrabold bg-slate-100 text-slate-800 border-slate-400';
+      }
+    }
+
+    function requestStamp(fieldId) {
+      if (isStampLocked) {
+        showToast('誤打刻ロックがONです', 'error');
+        return;
+      }
+      const curVal = (document.getElementById(fieldId).value || '').trim();
+      if (curVal) {
+        pendingStampField = fieldId;
+        document.getElementById('stampConfirmMsg').textContent = `⚠️ すでに [${curVal}] で打刻済みです。現在時刻で上書きしますか？`;
+        document.getElementById('stampConfirmBanner').classList.remove('hidden');
+        return;
+      }
+      executeStamp(fieldId);
+    }
+
+    function confirmOverwriteStamp() {
+      if (pendingStampField) executeStamp(pendingStampField);
+      pendingStampField = null;
+      document.getElementById('stampConfirmBanner').classList.add('hidden');
+    }
+
+    function cancelOverwriteStamp() {
+      pendingStampField = null;
+      document.getElementById('stampConfirmBanner').classList.add('hidden');
+    }
+
+    function executeStamp(fieldId) {
+      const now = getNowTimeStr();
+      document.getElementById(fieldId).value = now;
+      onFieldUpdate();
+      showToast(`${now} を打刻しました！`, 'success');
+    }
+
+    function stampSimpleField(fieldId) {
+      document.getElementById(fieldId).value = getNowTimeStr();
+      onFieldUpdate();
+      showToast('時刻を打刻しました', 'success');
+    }
+
+    function renderViaPoints() {
+      document.getElementById('viaPointsContainer').innerHTML = currentViaPoints.map((v, idx) => `
+        <div class="p-2.5 rounded-xl bg-blue-50/40 border border-blue-200 space-y-2 text-xs">
+          <div class="grid grid-cols-2 gap-1.5">
+            <div>
+              <label class="text-xs font-extrabold text-slate-900 block mb-1">到着時刻</label>
+              <div class="flex gap-1">
+                <input type="time" value="${v.arrivalTime || ''}" onchange="updateVia(${idx}, 'arrivalTime', this.value)" class="flex-1 p-1.5 border border-slate-400 rounded bg-white font-mono font-bold text-slate-900">
+                <button type="button" onclick="stampVia(${idx}, 'arrivalTime')" class="px-2.5 bg-brand-800 text-white font-extrabold rounded text-[11px]">到着</button>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-extrabold text-slate-900 block mb-1">出発時刻</label>
+              <div class="flex gap-1">
+                <input type="time" value="${v.departureTime || ''}" onchange="updateVia(${idx}, 'departureTime', this.value)" class="flex-1 p-1.5 border border-slate-400 rounded bg-white font-mono font-bold text-slate-900">
+                <button type="button" onclick="stampVia(${idx}, 'departureTime')" class="px-2.5 bg-slate-800 text-white font-extrabold rounded text-[11px]">出発</button>
+              </div>
+            </div>
+          </div>
+          <div class="flex gap-1.5 items-center">
+            <input type="text" value="${(v.location || '').replace(/"/g, '&quot;')}" placeholder="経過地点・集配エリア" oninput="updateVia(${idx}, 'location', this.value)" class="flex-1 p-1.5 border border-slate-300 rounded bg-white text-xs font-semibold text-slate-900">
+            <button type="button" onclick="removeVia(${idx})" class="px-2.5 py-1.5 bg-rose-50 text-rose-700 border border-rose-300 rounded font-extrabold text-[11px]">🗑️ 削除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addViaPoint(loc = '', arrivalTime = '') {
+      if (currentViaPoints.length === 1 && !currentViaPoints[0].location && !currentViaPoints[0].arrivalTime && loc) {
+        currentViaPoints[0] = { arrivalTime, departureTime: '', location: loc };
+      } else {
+        currentViaPoints.push({ arrivalTime, departureTime: '', location: loc });
+      }
+      renderViaPoints();
+      onFieldUpdate();
+    }
+
+    function quickAddVia(loc) {
+      addViaPoint(loc, getNowTimeStr());
+      showToast(`経過地点「${loc}」を到着打刻しました`, 'success');
+    }
+
+    function stampVia(idx, field) {
+      currentViaPoints[idx][field] = getNowTimeStr();
+      renderViaPoints();
+      onFieldUpdate();
+    }
+
+    function updateVia(idx, field, val) {
+      currentViaPoints[idx][field] = val;
+      onFieldUpdate();
+    }
+
+    function removeVia(idx) {
+      currentViaPoints.splice(idx, 1);
+      if (currentViaPoints.length === 0) currentViaPoints.push({ arrivalTime: '', departureTime: '', location: '' });
+      renderViaPoints();
+      onFieldUpdate();
+    }
+
+    function calcMinutesDiff(startStr, endStr) {
+      if (!startStr || !endStr || !startStr.includes(':') || !endStr.includes(':')) return 0;
+      const [sh, sm] = startStr.split(':').map(Number);
+      const [eh, em] = endStr.split(':').map(Number);
+      let diff = (eh * 60 + em) - (sh * 60 + sm);
+      if (diff < 0) diff += 24 * 60;
+      return diff;
+    }
+
+    function renderBreaks() {
+      document.getElementById('breaksContainer').innerHTML = currentBreaks.map((b, idx) => `
+        <div class="p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-2 text-xs">
+          <div>
+            <label class="text-xs font-extrabold text-slate-900 block mb-1">休憩場所（直接入力・コンビニ・道の駅等）</label>
+            <div class="flex gap-1.5 items-center">
+              <input type="text" value="${(b.location || '').replace(/"/g, '&quot;')}" placeholder="ここに休憩場所を直接入力" oninput="updateBreak(${idx}, 'location', this.value)" class="flex-1 p-2 border border-slate-400 rounded-lg bg-white text-xs font-bold text-slate-900">
+              <button type="button" onclick="saveBreakLocationAsPreset(${idx})" class="px-2.5 py-2 bg-emerald-100 text-emerald-950 border border-emerald-400 rounded-lg font-extrabold text-[11px] whitespace-nowrap">⭐ 候補登録</button>
+              <button type="button" onclick="removeBreak(${idx})" class="px-2.5 py-2 bg-rose-50 text-rose-700 border border-rose-300 rounded-lg font-extrabold text-[11px]">🗑️ 削除</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div>
+              <label class="text-xs font-extrabold text-slate-900 block mb-1">休憩開始</label>
+              <div class="flex gap-1">
+                <input type="time" value="${b.startTime || ''}" onchange="updateBreak(${idx}, 'startTime', this.value)" class="flex-1 p-1.5 border border-slate-400 rounded bg-white font-mono font-bold text-slate-900">
+                <button type="button" onclick="stampBreak(${idx}, 'startTime')" class="px-2.5 bg-emerald-700 text-white font-extrabold rounded text-[11px]">開始</button>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-extrabold text-slate-900 block mb-1">休憩終了 (${b.minutes || 0}分)</label>
+              <div class="flex gap-1">
+                <input type="time" value="${b.endTime || ''}" onchange="updateBreak(${idx}, 'endTime', this.value)" class="flex-1 p-1.5 border border-slate-400 rounded bg-white font-mono font-bold text-slate-900">
+                <button type="button" onclick="stampBreak(${idx}, 'endTime')" class="px-2.5 bg-slate-800 text-white font-extrabold rounded text-[11px]">終了</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function saveBreakLocationAsPreset(idx) {
+      const loc = (currentBreaks[idx]?.location || '').trim();
+      if (!loc) return;
+      const p = getPresets();
+      if (!p.break.includes(loc)) {
+        p.break.push(loc);
+        savePresets(p);
+        showToast(`「${loc}」を登録しました！`, 'success');
+      }
+    }
+
+    function addBreakSlot(loc = '', startTime = '') {
+      if (currentBreaks.length === 1 && !currentBreaks[0].location && !currentBreaks[0].startTime && loc) {
+        currentBreaks[0] = { startTime, endTime: '', minutes: 0, location: loc };
+      } else {
+        currentBreaks.push({ startTime, endTime: '', minutes: 0, location: loc });
+      }
+      renderBreaks();
+      onFieldUpdate();
+    }
+
+    function quickAddBreak(loc) {
+      addBreakSlot(loc, getNowTimeStr());
+      showToast(`休憩場所「${loc}」で開始しました`, 'success');
+    }
+
+    function stampBreak(idx, field) {
+      currentBreaks[idx][field] = getNowTimeStr();
+      currentBreaks[idx].minutes = calcMinutesDiff(currentBreaks[idx].startTime, currentBreaks[idx].endTime);
+      renderBreaks();
+      onFieldUpdate();
+    }
+
+    function updateBreak(idx, field, val) {
+      currentBreaks[idx][field] = val;
+      if (field === 'startTime' || field === 'endTime') {
+        currentBreaks[idx].minutes = calcMinutesDiff(currentBreaks[idx].startTime, currentBreaks[idx].endTime);
+        renderBreaks();
+      }
+      onFieldUpdate();
+    }
+
+    function removeBreak(idx) {
+      currentBreaks.splice(idx, 1);
+      if (currentBreaks.length === 0) currentBreaks.push({ startTime: '', endTime: '', minutes: 0, location: '' });
+      renderBreaks();
+      onFieldUpdate();
+    }
+
+    function setAllRollCallGood() {
+      document.getElementById('preAlcoholDetectorUsed').value = '有';
+      document.getElementById('preAlcoholStatus').value = '無';
+      document.getElementById('preAlcohol').value = '0.00';
+      document.getElementById('preDailyInspection').value = '良好';
+      document.getElementById('preHealth').value = '良好';
+      document.getElementById('postAlcoholDetectorUsed').value = '有';
+      document.getElementById('postAlcoholStatus').value = '無';
+      document.getElementById('postAlcohol').value = '0.00';
+      document.getElementById('postVehicleStatus').value = '異常なし';
+      document.getElementById('postReliefDriverNotice').value = 'なし（1人乗務）';
+      onFieldUpdate();
+      showToast('点呼項目をすべて良好・有にセットしました', 'success');
+    }
+
+    function loadDateRecord(dateStr) {
+      const rec = { ...getDefaultRecord(), ...(getAllRecords()[dateStr] || {}) };
+      document.getElementById('startTime').value = rec.startTime || '';
+      document.getElementById('endTime').value = rec.endTime || '';
+      document.getElementById('startLocation').value = rec.startLocation || '';
+      document.getElementById('endLocation').value = rec.endLocation || '';
+      document.getElementById('startOdo').value = rec.startOdo || '';
+      document.getElementById('endOdo').value = rec.endOdo || '';
+      document.getElementById('routeCode').value = rec.routeCode || '';
+      currentViaPoints = Array.isArray(rec.viaPoints) && rec.viaPoints.length > 0 ? rec.viaPoints : [{ arrivalTime: '', departureTime: '', location: '' }];
+      currentBreaks = Array.isArray(rec.breaks) && rec.breaks.length > 0 ? rec.breaks : [{ startTime: '', endTime: '', minutes: 0, location: '' }];
+      document.getElementById('waitingPlace').value = rec.waitingPlace || '';
+      document.getElementById('waitingDesignatedTime').value = rec.waitingDesignatedTime || '';
+      document.getElementById('waitingArrivalTime').value = rec.waitingArrivalTime || '';
+      document.getElementById('cargoStartTime').value = rec.cargoStartTime || '';
+      document.getElementById('waitingDepartureTime').value = rec.waitingDepartureTime || '';
+      document.getElementById('cargoWorkType').value = rec.cargoWorkType || 'なし';
+      document.getElementById('cargoConfirmation').value = rec.cargoConfirmation || '口頭確認あり';
+      document.getElementById('incidentFlag').value = rec.incidentFlag || 'なし';
+      document.getElementById('incidentDetail').value = rec.incidentDetail || '';
+      document.getElementById('preRollCallExecutor').value = rec.preRollCallExecutor || '';
+      document.getElementById('preRollCallMethod').value = rec.preRollCallMethod === '電話・IT点呼' ? '電話・IT点呼' : '対面';
+      document.getElementById('preAlcoholDetectorUsed').value = rec.preAlcoholDetectorUsed || '有';
+      document.getElementById('preAlcoholStatus').value = rec.preAlcoholStatus || '無';
+      document.getElementById('preAlcohol').value = rec.preAlcohol || '0.00';
+      document.getElementById('preDailyInspection').value = rec.preDailyInspection || '良好';
+      document.getElementById('preHealth').value = rec.preHealth || '良好';
+      document.getElementById('preInstruction').value = rec.preInstruction || '法令遵守・車間距離確保';
+      document.getElementById('postRollCallExecutor').value = rec.postRollCallExecutor || '';
+      document.getElementById('postRollCallMethod').value = rec.postRollCallMethod === '電話・IT点呼' ? '電話・IT点呼' : '対面';
+      document.getElementById('postAlcoholDetectorUsed').value = rec.postAlcoholDetectorUsed || '有';
+      document.getElementById('postAlcoholStatus').value = rec.postAlcoholStatus || '無';
+      document.getElementById('postAlcohol').value = rec.postAlcohol || '0.00';
+      document.getElementById('postVehicleStatus').value = rec.postVehicleStatus || '異常なし';
+      document.getElementById('postReliefDriverNotice').value = rec.postReliefDriverNotice || 'なし（1人乗務）';
+      document.getElementById('postInstruction').value = rec.postInstruction || 'なし（施錠・車両点検完了）';
+      document.getElementById('revenueType').value = rec.revenueType || '日当（チャーター）';
+      document.getElementById('totalRevenue').value = rec.totalRevenue || '';
+      document.getElementById('expenseGas').value = rec.expenseGas || '';
+      document.getElementById('gasLiter').value = rec.gasLiter || '';
+      document.getElementById('expenseToll').value = rec.expenseToll || '';
+      document.getElementById('expenseOther').value = rec.expenseOther || '';
+      renderViaPoints();
+      renderBreaks();
+      recalcSummaries(false);
+    }
+
+    function onFieldUpdate() {
+      recalcSummaries(true);
+    }
+
+    function recalcSummaries(shouldSave) {
+      const sOdo = parseFloat(document.getElementById('startOdo').value) || 0;
+      const eOdo = parseFloat(document.getElementById('endOdo').value) || 0;
+      const dist = eOdo > sOdo ? Math.round((eOdo - sOdo) * 10) / 10 : 0;
+      document.getElementById('distanceDisplay').textContent = `${dist} km`;
+
+      const totalBreakMin = currentBreaks.reduce((sum, b) => sum + (Number(b.minutes) || calcMinutesDiff(b.startTime, b.endTime)), 0);
+      document.getElementById('totalBreakSummary').textContent = `合計休憩: ${totalBreakMin}分`;
+
+      const waitMin = calcMinutesDiff(document.getElementById('waitingArrivalTime').value, document.getElementById('cargoStartTime').value);
+      const waitBadge = document.getElementById('waitingDurationBadge');
+      waitBadge.textContent = `待機: ${waitMin}分`;
+      waitBadge.className = waitMin >= 30
+        ? 'px-2.5 py-0.5 bg-amber-500 text-slate-950 font-black rounded-full text-xs'
+        : 'px-2.5 py-0.5 bg-slate-200 text-slate-900 font-extrabold rounded-full text-xs';
+
+      const rev = Number(document.getElementById('totalRevenue').value) || 0;
+      const gas = Number(document.getElementById('expenseGas').value) || 0;
+      const toll = Number(document.getElementById('expenseToll').value) || 0;
+      const other = Number(document.getElementById('expenseOther').value) || 0;
+      const exp = gas + toll + other;
+      const profit = rev - exp;
+      document.getElementById('totalExpenseDisplay').textContent = `${exp.toLocaleString()}円`;
+      document.getElementById('netProfitDisplay').textContent = `${profit.toLocaleString()}円`;
+
+      if (shouldSave) {
+        const all = getAllRecords();
+        all[selectedDate] = {
+          startTime: document.getElementById('startTime').value,
+          endTime: document.getElementById('endTime').value,
+          startLocation: document.getElementById('startLocation').value,
+          endLocation: document.getElementById('endLocation').value,
+          startOdo: document.getElementById('startOdo').value,
+          endOdo: document.getElementById('endOdo').value,
+          routeCode: document.getElementById('routeCode').value,
+          viaPoints: currentViaPoints,
+          breaks: currentBreaks,
+          waitingPlace: document.getElementById('waitingPlace').value,
+          waitingDesignatedTime: document.getElementById('waitingDesignatedTime').value,
+          waitingArrivalTime: document.getElementById('waitingArrivalTime').value,
+          cargoStartTime: document.getElementById('cargoStartTime').value,
+          waitingDepartureTime: document.getElementById('waitingDepartureTime').value,
+          cargoWorkType: document.getElementById('cargoWorkType').value,
+          cargoConfirmation: document.getElementById('cargoConfirmation').value,
+          incidentFlag: document.getElementById('incidentFlag').value,
+          incidentDetail: document.getElementById('incidentDetail').value,
+          preRollCallExecutor: document.getElementById('preRollCallExecutor').value,
+          preRollCallMethod: document.getElementById('preRollCallMethod').value,
+          preAlcoholDetectorUsed: document.getElementById('preAlcoholDetectorUsed').value,
+          preAlcoholStatus: document.getElementById('preAlcoholStatus').value,
+          preAlcohol: document.getElementById('preAlcohol').value,
+          preDailyInspection: document.getElementById('preDailyInspection').value,
+          preHealth: document.getElementById('preHealth').value,
+          preInstruction: document.getElementById('preInstruction').value,
+          postRollCallExecutor: document.getElementById('postRollCallExecutor').value,
+          postRollCallMethod: document.getElementById('postRollCallMethod').value,
+          postAlcoholDetectorUsed: document.getElementById('postAlcoholDetectorUsed').value,
+          postAlcoholStatus: document.getElementById('postAlcoholStatus').value,
+          postAlcohol: document.getElementById('postAlcohol').value,
+          postVehicleStatus: document.getElementById('postVehicleStatus').value,
+          postReliefDriverNotice: document.getElementById('postReliefDriverNotice').value,
+          postInstruction: document.getElementById('postInstruction').value,
+          revenueType: document.getElementById('revenueType').value,
+          totalRevenue: document.getElementById('totalRevenue').value,
+          expenseGas: document.getElementById('expenseGas').value,
+          gasLiter: document.getElementById('gasLiter').value,
+          expenseToll: document.getElementById('expenseToll').value,
+          expenseOther: document.getElementById('expenseOther').value
+        };
+        localStorage.setItem(RECORDS_KEY, JSON.stringify(all));
+      }
+      refreshAllPreviews();
+    }
+
+    // 【新機能】Googleカレンダーに記録（ワンタップURL生成＆別タブ起動）
+    function addToGoogleCalendar() {
+      const s = getSettings();
+      const dateCompact = (selectedDate || getTodayStr()).replace(/-/g, '');
+      const startT = document.getElementById('startTime').value;
+      const endT = document.getElementById('endTime').value;
+      const route = (document.getElementById('routeCode').value || '').trim();
+      const startLoc = (document.getElementById('startLocation').value || '').trim();
+      const sOdo = parseFloat(document.getElementById('startOdo').value) || 0;
+      const eOdo = parseFloat(document.getElementById('endOdo').value) || 0;
+      const dist = eOdo > sOdo ? Math.round((eOdo - sOdo) * 10) / 10 : 0;
+      const rev = Number(document.getElementById('totalRevenue').value) || 0;
+      const exp = (Number(document.getElementById('expenseGas').value) || 0) + (Number(document.getElementById('expenseToll').value) || 0) + (Number(document.getElementById('expenseOther').value) || 0);
+      const profit = rev - exp;
+
+      // 開始・終了時刻が入っている場合は時間指定予定、未入力の場合は終日予定で登録
+      let datesParam = '';
+      if (startT && endT && startT.includes(':') && endT.includes(':')) {
+        const stCompact = startT.replace(':', '') + '00';
+        const etCompact = endT.replace(':', '') + '00';
+        datesParam = `${dateCompact}T${stCompact}/${dateCompact}T${etCompact}`;
+      } else {
+        const nextD = new Date(selectedDate || getTodayStr());
+        nextD.setDate(nextD.getDate() + 1);
+        const nextCompact = `${nextD.getFullYear()}${String(nextD.getMonth() + 1).padStart(2, '0')}${String(nextD.getDate()).padStart(2, '0')}`;
+        datesParam = `${dateCompact}/${nextCompact}`;
+      }
+
+      const title = `【軽貨物稼働】${route ? route + ' ' : ''}(${dist}km / 売上¥${rev.toLocaleString()})`;
+      const details = [
+        `■ 業務記録日: ${selectedDate}`,
+        `■ 乗務員 / 車両: ${s.driver || '未設定'} / ${s.vehicle || '未設定'}`,
+        `■ 開始〜終了: ${startT || '--:--'} 〜 ${endT || '--:--'}`,
+        `■ 走行距離: ${sOdo}km → ${eOdo}km (実走 ${dist}km)`,
+        `■ 収支: 売上 ¥${rev.toLocaleString()} / 経費 ¥${exp.toLocaleString()} / 粗利 ¥${profit.toLocaleString()}`,
+        `■ 点呼: 前(${document.getElementById('preAlcoholDetectorUsed').value}/${document.getElementById('preAlcoholStatus').value}) 後(${document.getElementById('postAlcoholDetectorUsed').value}/${document.getElementById('postAlcoholStatus').value})`
+      ].join('\n');
+
+      const calUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${datesParam}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(startLoc)}`;
+      window.open(calUrl, '_blank', 'noopener,noreferrer');
+      showToast('Googleカレンダーの予定作成画面を開きました！', 'success');
+    }
+
+    function refreshAllPreviews() {
+      const s = getSettings();
+      const startT = document.getElementById('startTime').value || '--:--';
+      const endT = document.getElementById('endTime').value || '--:--';
+      const startLoc = document.getElementById('startLocation').value || '未記入';
+      const endLoc = document.getElementById('endLocation').value || '未記入';
+      const sOdo = parseFloat(document.getElementById('startOdo').value) || 0;
+      const eOdo = parseFloat(document.getElementById('endOdo').value) || 0;
+      const dist = eOdo > sOdo ? Math.round((eOdo - sOdo) * 10) / 10 : 0;
+      const routeCode = document.getElementById('routeCode').value || '---';
+
+      const viaLines = currentViaPoints.filter(v => v.location || v.arrivalTime || v.departureTime).map(v => {
+        const timePart = v.arrivalTime && v.departureTime ? `${v.arrivalTime}着〜${v.departureTime}発` : v.arrivalTime ? `${v.arrivalTime}着` : `${v.departureTime || '--:--'}発`;
+        return `・${timePart} ${v.location || ''}`.trim();
+      });
+      const viaText = viaLines.length > 0 ? viaLines.join('\n') : '記録なし';
+
+      const breakLines = currentBreaks.filter(b => b.location || b.startTime || b.endTime).map(b => `・${b.startTime || '--:--'}〜${b.endTime || '--:--'} (${b.minutes || 0}分) ${b.location || ''}`.trim());
+      const breakText = breakLines.length > 0 ? breakLines.join('\n') : '記録なし';
+      const totalBreakMin = currentBreaks.reduce((sum, b) => sum + (Number(b.minutes) || 0), 0);
+
+      const preDet = document.getElementById('preAlcoholDetectorUsed').value;
+      const preAlcSt = document.getElementById('preAlcoholStatus').value;
+      const postDet = document.getElementById('postAlcoholDetectorUsed').value;
+      const postAlcSt = document.getElementById('postAlcoholStatus').value;
+
+      document.getElementById('lineReportPreview').value = `【業務終了報告】${selectedDate}
+乗務員: ${s.driver || '未設定'} (${s.vehicle || '車両未設定'})
+コース: ${routeCode}
+━━━━━━━━━━━━━━
+■ 開始: ${startT} (${startLoc})
+■ 終了: ${endT} (${endLoc})
+■ 走行: ${sOdo}km → ${eOdo}km (実走 ${dist}km)
+■ 休憩: 計${totalBreakMin}分
+■ 点呼: 乗務前/後 異常なし (検知器:${preDet}/${postDet}・酒気帯び:${preAlcSt}/${postAlcSt})
+━━━━━━━━━━━━━━
+【経過地点】
+${viaText}
+【休憩内訳】
+${breakText}`;
+
+      document.getElementById('prDate').textContent = selectedDate;
+      document.getElementById('prCompany').textContent = s.affiliation || '未設定';
+      document.getElementById('prDriver').textContent = s.driver || '未設定';
+      document.getElementById('prVehicle').textContent = s.vehicle || '未設定';
+      document.getElementById('prAffiliation').textContent = [s.office, s.affiliation].filter(Boolean).join(' / ') || '未設定';
+      document.getElementById('prRouteCode').textContent = routeCode;
+      document.getElementById('prStart').textContent = startT;
+      document.getElementById('prStartLoc').textContent = startLoc;
+      document.getElementById('prEnd').textContent = endT;
+      document.getElementById('prEndLoc').textContent = endLoc;
+      document.getElementById('prOdo').textContent = `${sOdo} km → ${eOdo} km（実走 ${dist} km）`;
+      document.getElementById('prViaPoints').textContent = viaText;
+      document.getElementById('prBreaks').textContent = `${breakText}（計 ${totalBreakMin}分）`;
+      document.getElementById('prPreRollCall').textContent = `執行者:${document.getElementById('preRollCallExecutor').value || '未記入'} (${document.getElementById('preRollCallMethod').value}) / 検知器:${preDet} / 酒気帯び:${preAlcSt}(${document.getElementById('preAlcohol').value}mg/L) / 点検:${document.getElementById('preDailyInspection').value} / 健康:${document.getElementById('preHealth').value}`;
+      document.getElementById('prPostRollCall').textContent = `執行者:${document.getElementById('postRollCallExecutor').value || '未記入'} (${document.getElementById('postRollCallMethod').value}) / 検知器:${postDet} / 酒気帯び:${postAlcSt}(${document.getElementById('postAlcohol').value}mg/L) / 運行状況:${document.getElementById('postVehicleStatus').value} / 交替通告:${document.getElementById('postReliefDriverNotice').value}`;
+      const waitMin = calcMinutesDiff(document.getElementById('waitingArrivalTime').value, document.getElementById('cargoStartTime').value);
+      document.getElementById('prWaiting').textContent = `待機時間: ${waitMin}分 / 荷役: ${document.getElementById('cargoWorkType').value}`;
+      const incFlag = document.getElementById('incidentFlag').value;
+      document.getElementById('prIncident').textContent = incFlag === 'なし' ? '異常なし' : `${incFlag}：${document.getElementById('incidentDetail').value}`;
+    }
+
+    function copyLineReport() {
+      const box = document.getElementById('lineReportPreview');
+      box.select();
+      document.execCommand('copy');
+      showToast('LINE日報文面をコピーしました！', 'success');
+    }
+
+    function sendLineDirect() {
+      window.open(`https://line.me/R/msg/text/?${encodeURIComponent(document.getElementById('lineReportPreview').value)}`, '_blank');
+    }
+
+    function exportCsv() {
+      const s = getSettings();
+      const rev = Number(document.getElementById('totalRevenue').value) || 0;
+      const gas = Number(document.getElementById('expenseGas').value) || 0;
+      const toll = Number(document.getElementById('expenseToll').value) || 0;
+      const other = Number(document.getElementById('expenseOther').value) || 0;
+      const row = [selectedDate, s.driver, s.vehicle, document.getElementById('startTime').value, document.getElementById('endTime').value, rev, gas, toll, other, rev - (gas + toll + other)].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',');
+      const csv = '\uFEFF記録日,乗務員名,車両番号,開始時刻,終了時刻,売上(円),ガソリン代(円),高速代(円),その他経費(円),粗利(円)\n' + row + '\n';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `軽貨物PRO業務記録_${selectedDate}.csv`;
+      a.click();
+    }
+
+    async function sendToGoogleSheets() {
+      const s = getSettings();
+      if (!s.gasUrl) {
+        document.getElementById('settingsAccordion').open = true;
+        showToast('GAS連携URLが未設定です', 'error');
+        return;
+      }
+      const sOdo = parseFloat(document.getElementById('startOdo').value) || 0;
+      const eOdo = parseFloat(document.getElementById('endOdo').value) || 0;
+      const dist = eOdo > sOdo ? Math.round((eOdo - sOdo) * 10) / 10 : 0;
+      const rev = Number(document.getElementById('totalRevenue').value) || 0;
+      const gas = Number(document.getElementById('expenseGas').value) || 0;
+      const toll = Number(document.getElementById('expenseToll').value) || 0;
+      const other = Number(document.getElementById('expenseOther').value) || 0;
+      const exp = gas + toll + other;
+
+      const payload = {
+        date: selectedDate, company: s.affiliation, office: s.office, driver: s.driver, vehicle: s.vehicle,
+        routeCode: document.getElementById('routeCode').value, startTime: document.getElementById('startTime').value,
+        startLocation: document.getElementById('startLocation').value, endTime: document.getElementById('endTime').value,
+        endLocation: document.getElementById('endLocation').value, startOdo: sOdo, endOdo: eOdo, distanceKm: dist,
+        breakCount: currentBreaks.filter(b => b.startTime || b.endTime).length,
+        totalBreakMin: currentBreaks.reduce((sum, b) => sum + (Number(b.minutes) || 0), 0),
+        revenueType: document.getElementById('revenueType').value, totalRevenue: rev,
+        expenseGas: gas, gasLiter: Number(document.getElementById('gasLiter').value) || 0,
+        expenseToll: toll, expenseOther: other, totalExpense: exp, netProfit: rev - exp
+      };
+
+      try {
+        await fetch(s.gasUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        showToast('Proシート（運行記録簿＋確定申告サマリー）へ送信しました！', 'success');
+      } catch (e) {
+        showToast('送信エラーが発生しました', 'error');
+      }
+    }
+
+    function copyProGasCode() {
+      const code = `function doPost(e) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var log = ss.getSheetByName("運行記録簿") || ss.getActiveSheet();
+    log.setName("運行記録簿");
+    var d = JSON.parse(e.postData.contents);
+    if (log.getLastRow() === 0) {
+      log.appendRow(["記録日","所属","営業所","乗務員","車両","コース","開始","開始地点","終了","終了地点","開始メーター","終了メーター","走行km","休憩回数","合計休憩分","売上区分","売上(円)","ガソリン(円)","給油量(L)","高速代(円)","その他経費(円)","総経費(円)","粗利(円)"]);
+      log.getRange(1,1,1,23).setBackground("#0f172a").setFontColor("#ffffff").setFontWeight("bold");
+    }
+    log.appendRow([d.date,d.company,d.office,d.driver,d.vehicle,d.routeCode,d.startTime,d.startLocation,d.endTime,d.endLocation,d.startOdo,d.endOdo,d.distanceKm,d.breakCount,d.totalBreakMin,d.revenueType,d.totalRevenue,d.expenseGas,d.gasLiter,d.expenseToll,d.expenseOther,d.totalExpense,d.netProfit]);
+    var sum = ss.getSheetByName("確定申告_月次サマリー");
+    if (!sum) {
+      sum = ss.insertSheet("確定申告_月次サマリー");
+      sum.appendRow(["対象年月","稼働日数","走行km","売上(円)","ガソリン(円)","高速代(円)","その他経費(円)","必要経費計(円)","所得金額(円)"]);
+      sum.getRange(1,1,1,9).setBackground("#15803d").setFontColor("#ffffff").setFontWeight("bold");
+      var y = new Date().getFullYear();
+      for (var m = 1; m <= 12; m++) {
+        var ym = y + "-" + (m < 10 ? "0" + m : m);
+        var r = m + 1;
+        sum.appendRow([ym,'=COUNTIFS(運行記録簿!A:A,"'+ym+'*")','=SUMIFS(運行記録簿!M:M,運行記録簿!A:A,"'+ym+'*")','=SUMIFS(運行記録簿!Q:Q,運行記録簿!A:A,"'+ym+'*")','=SUMIFS(運行記録簿!R:R,運行記録簿!A:A,"'+ym+'*")','=SUMIFS(運行記録簿!T:T,運行記録簿!A:A,"'+ym+'*")','=SUMIFS(運行記録簿!U:U,運行記録簿!A:A,"'+ym+'*")','=E'+r+'+F'+r+'+G'+r,'=D'+r+'-H'+r]);
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({status:"success"})).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({status:"error",message:err.toString()})).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Pro版 確定申告自動集計GASコードをコピーしました！', 'success');
+    }
+
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('toastNotification');
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').textContent = type === 'success' ? '✅' : type === 'error' ? '⚠️' : 'ℹ️';
+      document.getElementById('toastContent').className = type === 'success'
+        ? 'p-3.5 rounded-xl shadow-xl border text-xs font-bold flex items-center gap-2.5 bg-emerald-800 text-white border-emerald-600'
+        : type === 'error'
+          ? 'p-3.5 rounded-xl shadow-xl border text-xs font-bold flex items-center gap-2.5 bg-rose-800 text-white border-rose-600'
+          : 'p-3.5 rounded-xl shadow-xl border text-xs font-bold flex items-center gap-2.5 bg-slate-900 text-white border-slate-700';
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      setTimeout(() => toast.classList.add('opacity-0', 'pointer-events-none'), 3200);
+    }
+  </script>
+</body>
+</html>
